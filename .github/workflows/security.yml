@@ -67,7 +67,7 @@ jobs:
           docker push ghcr.io/${{ github.repository }}:${{ github.sha }}
           echo "DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/${{ github.repository }}:${{ github.sha }} | cut -d@ -f2)" >> "$GITHUB_ENV"
       - if: github.ref == 'refs/heads/main'
-        uses: sigstore/cosign-installer@v4
+        uses: sigstore/cosign-installer@v3
       - if: github.ref == 'refs/heads/main'
         name: Keyless signature
         run: cosign sign --yes "ghcr.io/${{ github.repository }}@${DIGEST}"

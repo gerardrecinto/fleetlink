@@ -136,8 +136,15 @@ func main() {
 }
 
 func serverTLS(dir string) (*tls.Config, error) {
-	read := func(n string) []byte { b, _ := os.ReadFile(dir + "/" + n); return b }
-	return pki.ServerTLS(read("server.crt"), read("server.key"), read("ca.crt"))
+	var files [3][]byte
+	for i, n := range []string{"server.crt", "server.key", "ca.crt"} {
+		b, err := os.ReadFile(dir + "/" + n)
+		if err != nil {
+			return nil, err // say which file, instead of failing later with "no PEM data"
+		}
+		files[i] = b
+	}
+	return pki.ServerTLS(files[0], files[1], files[2])
 }
 
 // devToken mounts POST /dev/token?sub=N101&roles=operator. It is a stand-in for an OIDC

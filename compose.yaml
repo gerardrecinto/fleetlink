@@ -3,7 +3,7 @@ services:
   pki:
     image: fleetlink:dev
     build: .
-    entrypoint: ["/pki", "-out", "/certs", "-hosts", "orchestrator,localhost,127.0.0.1", "N101", "N102", "N103", "N104", "N105", "N106", "N107", "N108"]
+    entrypoint: ["/pki", "-world-readable-keys", "-out", "/certs", "-hosts", "orchestrator,localhost,127.0.0.1", "N101", "N102", "N103", "N104", "N105", "N106", "N107", "N108"]
     user: "0:0"
     volumes: ["certs:/certs"]
   postgres:

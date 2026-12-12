@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -43,12 +44,20 @@ func main() {
 		os.Exit(1)
 	}
 	defer w.Close()
-	ca, _ := os.ReadFile(*tlsDir + "/ca.crt")
+	ca, err := os.ReadFile(*tlsDir + "/ca.crt")
+	if err != nil {
+		log.Error("ca certificate", "err", err)
+		os.Exit(1)
+	}
 
 	for _, a := range w.Aircraft {
 		a := a
-		crt, _ := os.ReadFile(fmt.Sprintf("%s/%s.crt", *tlsDir, a.ID))
-		key, _ := os.ReadFile(fmt.Sprintf("%s/%s.key", *tlsDir, a.ID))
+		crt, err1 := os.ReadFile(fmt.Sprintf("%s/%s.crt", *tlsDir, a.ID))
+		key, err2 := os.ReadFile(fmt.Sprintf("%s/%s.key", *tlsDir, a.ID))
+		if err1 != nil || err2 != nil {
+			log.Error("client certificate", "aircraft", a.ID, "err", errors.Join(err1, err2))
+			os.Exit(1)
+		}
 		ctls, err := pki.ClientTLS(crt, key, ca, *serverName)
 		if err != nil {
 			log.Error("client tls", "aircraft", a.ID, "err", err)
