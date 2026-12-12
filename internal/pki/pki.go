@@ -102,8 +102,14 @@ func ClientTLS(certPEM, keyPEM, caPEM []byte, serverName string) (*tls.Config, e
 // CommonName returns the identity in a verified client certificate.
 func CommonName(c *x509.Certificate) string { return c.Subject.CommonName }
 
-// WriteDir writes ca.crt, server.crt/key and one client crt/key per id into dir.
-func WriteDir(dir string, serverHosts []string, clientIDs ...string) error {
+// WriteDir writes ca.crt, server.crt/key and one client crt/key per id into dir. Keys are
+// 0600 unless sharedKeys is set, which a container demo needs when the writer and the
+// reader run as different users.
+func WriteDir(dir string, serverHosts []string, sharedKeys bool, clientIDs ...string) error {
+	keyMode := os.FileMode(0o600)
+	if sharedKeys {
+		keyMode = 0o644
+	}
 	ca, err := NewCA()
 	if err != nil {
 		return err
@@ -121,7 +127,7 @@ func WriteDir(dir string, serverHosts []string, clientIDs ...string) error {
 	if err := w("server.crt", c, 0o644); err != nil {
 		return err
 	}
-	if err := w("server.key", k, 0o600); err != nil {
+	if err := w("server.key", k, keyMode); err != nil {
 		return err
 	}
 	for _, id := range clientIDs {
@@ -129,7 +135,7 @@ func WriteDir(dir string, serverHosts []string, clientIDs ...string) error {
 		if err := w(id+".crt", c, 0o644); err != nil {
 			return err
 		}
-		if err := w(id+".key", k, 0o600); err != nil {
+		if err := w(id+".key", k, keyMode); err != nil {
 			return err
 		}
 	}
