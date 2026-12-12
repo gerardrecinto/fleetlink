@@ -1,0 +1,102 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_PASSWORD: fleet, POSTGRES_DB: fleetlink }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: go vet ./...
+      - name: Tests with the race detector, including Postgres
+        run: go test -race -count=1 ./...
+        env: { DATABASE_URL: "postgres://postgres:fleet@localhost:5432/fleetlink" }
+      - name: Fuzz the SNMP agent for 20 seconds
+        run: go test -run XXX -fuzz FuzzHandle -fuzztime 20s ./internal/snmpsim
+  web:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+  reports:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_PASSWORD: fleet, POSTGRES_DB: fleetlink }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17, cache: maven }
+      - name: Spring Boot tests against Postgres
+        working-directory: reports
+        run: mvn -B -q test
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/fleetlink
+          SPRING_DATASOURCE_USERNAME: postgres
+          SPRING_DATASOURCE_PASSWORD: fleet
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - run: helm lint deploy/helm/fleetlink
+      - run: helm template t deploy/helm/fleetlink > /tmp/render.yaml && grep -c '^kind:' /tmp/render.yaml
+  k3s:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: k3s in Docker (k3d)
+        run: |
+          curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | TAG=v5.7.4 bash
+          k3d cluster create fl --wait --timeout 180s
+      - name: Build and import the images
+        run: |
+          docker build -t fleetlink:dev .
+          docker build -t fleetlink-reports:dev reports
+          k3d image import fleetlink:dev fleetlink-reports:dev -c fl
+      - name: Install the chart
+        run: |
+          kubectl create ns fl
+          helm upgrade --install fleetlink deploy/helm/fleetlink -n fl --wait --timeout 300s
+      - name: Fleet connects, network policy holds
+        run: scripts/k3s-smoke.sh k3d-fl
+      - if: failure()
+        run: kubectl -n fl get pods -o wide; kubectl -n fl logs deploy/fleetlink-orchestrator --tail=60 || true
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build
+      - name: Fleet and reports come up
+        run: |
+          for i in $(seq 1 60); do
+            n=$(curl -fs localhost:8088/api/fleet 2>/dev/null | python3 -c "import json,sys;print(sum(a['connected'] for a in json.load(sys.stdin)))" 2>/dev/null || echo 0)
+            [ "$n" -ge 8 ] && break; sleep 2
+          done
+          echo "connected: $n"; [ "$n" -ge 8 ]
+          sleep 15   # let a few reports land before asking Postgres about them
+          curl -fs "localhost:8089/reports/availability?minutes=5" | python3 -c "import json,sys;d=json.load(sys.stdin);print(len(d),'rows');assert len(d)>=24"
+          curl -fs localhost:5173/ | grep -q "fleetlink console"
+      - if: failure()
+        run: docker compose logs --tail=60

@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fleetlink-reports
+  labels: {{- include "fleetlink.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: fleetlink-reports } }
+  template:
+    metadata: { labels: { app: fleetlink-reports } }
+    spec:
+      securityContext: {{- include "fleetlink.podSecurity" . | nindent 8 }}
+      containers:
+        - name: reports
+          image: {{ .Values.reportsImage.repository }}:{{ .Values.reportsImage.tag }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - { name: SPRING_DATASOURCE_URL, value: jdbc:postgresql://fleetlink-postgres:5432/fleetlink }
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom: { secretKeyRef: { name: fleetlink-db, key: password } }
+          ports: [{ containerPort: 8089, name: http }]
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: http }, periodSeconds: 5, initialDelaySeconds: 10 }
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: http }, periodSeconds: 10, initialDelaySeconds: 30 }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          securityContext: {{- include "fleetlink.containerSecurity" . | nindent 12 }}
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fleetlink-reports
+spec:
+  selector: { app: fleetlink-reports }
+  ports: [{ name: http, port: 8089 }]

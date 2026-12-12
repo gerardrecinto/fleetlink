@@ -1,0 +1,41 @@
+{{- if .Values.fleetsim.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fleetlink-fleetsim
+  labels: {{- include "fleetlink.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: fleetlink-fleetsim } }
+  template:
+    metadata: { labels: { app: fleetlink-fleetsim } }
+    spec:
+      securityContext: {{- include "fleetlink.podSecurity" . | nindent 8 }}
+      containers:
+        - name: fleetsim
+          image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/fleetsim"]
+          args:
+            - -orchestrator=fleetlink-orchestrator:9090
+            - -server-name=fleetlink-orchestrator
+            - -token-url=http://fleetlink-orchestrator:8088/dev/token
+            - -tls-dir=/certs
+            - -n={{ .Values.fleetsim.aircraft }}
+            - -cors-origin=*
+          ports: [{ containerPort: 9091, name: control }]
+          resources: {{- toYaml .Values.resources.small | nindent 12 }}
+          securityContext: {{- include "fleetlink.containerSecurity" . | nindent 12 }}
+          volumeMounts: [{ name: pki, mountPath: /certs, readOnly: true }]
+      volumes:
+        - name: pki
+          secret: { secretName: fleetlink-pki }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fleetlink-fleetsim
+spec:
+  selector: { app: fleetlink-fleetsim }
+  ports: [{ name: control, port: 9091 }]
+{{- end }}

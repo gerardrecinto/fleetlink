@@ -1,0 +1,7 @@
+/certs/
+web/node_modules/
+web/dist/
+reports/target/
+docs/app/
+*.test
+.DS_Store

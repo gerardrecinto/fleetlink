@@ -1,0 +1,35 @@
+{{/* Mutual TLS material. Generated once with Helm's own functions and kept across upgrades
+     (lookup), so aircraft certificates do not change on every helm upgrade. A real fleet
+     would use cert-manager or a hardware-backed CA instead. */}}
+{{- $existing := lookup "v1" "Secret" .Release.Namespace "fleetlink-pki" }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: fleetlink-pki
+  labels: {{- include "fleetlink.labels" . | nindent 4 }}
+type: Opaque
+data:
+{{- if $existing }}
+{{ $existing.data | toYaml | indent 2 }}
+{{- else }}
+{{- $ca := genCA "fleetlink dev CA" 365 }}
+{{- $srv := genSignedCert "orchestrator" nil (list "fleetlink-orchestrator" (printf "fleetlink-orchestrator.%s.svc" .Release.Namespace) "localhost") 90 $ca }}
+  ca.crt: {{ $ca.Cert | b64enc }}
+  server.crt: {{ $srv.Cert | b64enc }}
+  server.key: {{ $srv.Key | b64enc }}
+{{- range $i := until (int .Values.fleetsim.aircraft) }}
+{{- $id := printf "N1%02d" (add1 $i) }}
+{{- $c := genSignedCert $id nil nil 90 $ca }}
+  {{ $id }}.crt: {{ $c.Cert | b64enc }}
+  {{ $id }}.key: {{ $c.Key | b64enc }}
+{{- end }}
+{{- end }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: fleetlink-db
+  labels: {{- include "fleetlink.labels" . | nindent 4 }}
+stringData:
+  password: {{ .Values.postgres.password | quote }}
+  url: {{ printf "postgres://postgres:%s@fleetlink-postgres:5432/fleetlink" .Values.postgres.password | quote }}

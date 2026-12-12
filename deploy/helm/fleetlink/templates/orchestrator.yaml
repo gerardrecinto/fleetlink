@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fleetlink-orchestrator
+  labels: {{- include "fleetlink.labels" . | nindent 4 }}
+spec:
+  replicas: 1   # the live fleet picture is in memory; run more than one only with sticky routing per aircraft
+  selector: { matchLabels: { app: fleetlink-orchestrator } }
+  template:
+    metadata:
+      labels: { app: fleetlink-orchestrator }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8088"
+    spec:
+      securityContext: {{- include "fleetlink.podSecurity" . | nindent 8 }}
+      containers:
+        - name: orchestrator
+          image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - -tls-dir=/certs
+            {{- if .Values.orchestrator.devIssuer }}
+            - -dev-issuer
+            {{- end }}
+          env:
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: fleetlink-db, key: url } }
+          ports:
+            - { containerPort: 9090, name: grpc }
+            - { containerPort: 8088, name: http }
+          readinessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 3 }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 10, failureThreshold: 6 }
+          resources: {{- toYaml .Values.resources.small | nindent 12 }}
+          securityContext: {{- include "fleetlink.containerSecurity" . | nindent 12 }}
+          volumeMounts: [{ name: pki, mountPath: /certs, readOnly: true }]
+      volumes:
+        - name: pki
+          secret: { secretName: fleetlink-pki, items: [{ key: ca.crt, path: ca.crt }, { key: server.crt, path: server.crt }, { key: server.key, path: server.key }] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fleetlink-orchestrator
+spec:
+  selector: { app: fleetlink-orchestrator }
+  ports:
+    - { name: grpc, port: 9090 }
+    - { name: http, port: 8088 }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: fleetlink-orchestrator
+spec:
+  maxUnavailable: 1
+  selector: { matchLabels: { app: fleetlink-orchestrator } }

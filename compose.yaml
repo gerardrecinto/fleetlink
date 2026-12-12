@@ -1,0 +1,38 @@
+# Whole platform on one machine: docker compose up --build, then open http://localhost:5173
+services:
+  pki:
+    image: fleetlink:dev
+    build: .
+    entrypoint: ["/pki", "-out", "/certs", "-hosts", "orchestrator,localhost,127.0.0.1", "N101", "N102", "N103", "N104", "N105", "N106", "N107", "N108"]
+    user: "0:0"
+    volumes: ["certs:/certs"]
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_PASSWORD: fleet, POSTGRES_DB: fleetlink }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 2s, retries: 30 }
+  orchestrator:
+    image: fleetlink:dev
+    command: ["-tls-dir", "/certs", "-dev-issuer", "-cors-origin", "*"]
+    environment: { DATABASE_URL: "postgres://postgres:fleet@postgres:5432/fleetlink" }
+    volumes: ["certs:/certs:ro"]
+    ports: ["8088:8088"]
+    depends_on: { pki: { condition: service_completed_successfully }, postgres: { condition: service_healthy } }
+  fleetsim:
+    image: fleetlink:dev
+    entrypoint: ["/fleetsim"]
+    command: ["-orchestrator", "orchestrator:9090", "-server-name", "orchestrator", "-token-url", "http://orchestrator:8088/dev/token", "-tls-dir", "/certs", "-n", "8", "-cors-origin", "*"]
+    volumes: ["certs:/certs:ro"]
+    ports: ["9091:9091"]
+    depends_on: [orchestrator]
+  reports:
+    build: ./reports
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/fleetlink
+      SPRING_DATASOURCE_PASSWORD: fleet
+    ports: ["8089:8089"]
+    depends_on: { postgres: { condition: service_healthy } }
+  web:
+    build: ./web
+    ports: ["5173:8080"]
+volumes:
+  certs: {}

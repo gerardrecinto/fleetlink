@@ -1,0 +1,20 @@
+image:
+  repository: fleetlink
+  tag: dev
+  pullPolicy: IfNotPresent
+reportsImage:
+  repository: fleetlink-reports
+  tag: dev
+fleetsim:
+  enabled: true
+  aircraft: 8
+orchestrator:
+  devIssuer: true   # demo only: mints tokens at /dev/token. Replace with -jwks-file from a real OIDC provider.
+postgres:
+  password: fleet-demo  # demo only; use an existing Secret in a real deployment
+networkPolicy:
+  enabled: true
+resources:
+  small:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }

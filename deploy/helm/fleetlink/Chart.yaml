@@ -1,0 +1,6 @@
+apiVersion: v2
+name: fleetlink
+description: Orchestrator, simulated fleet, reports service and Postgres for fleetlink
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

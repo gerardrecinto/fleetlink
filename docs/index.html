@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>fleetlink: command and control for aircraft on several satellite networks</title>
+<meta name="description" content="A Go orchestrator, an SNMP edge agent, a React console and a Spring Boot reports service. Aircraft stream link quality over mutual TLS and a policy switches them between Ka, Ku and LEO.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0e17'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%2352e0a6'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%237aa2ff' stroke-width='2'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#070a12;--panel:#0e1422;--line:#1c2538;--tx:#e8ecf6;--mut:#8b94ab;--ka:#7aa2ff;--ku:#f5c451;--leo:#52e0a6;--bad:#ff6b6b}
+*{box-sizing:border-box}html,body{margin:0;overflow-x:hidden}
+body{background:var(--bg);color:var(--tx);font:16px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--ka)}code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+.hero{position:relative;padding:56px 0 8px}
+.hero:before{content:"";position:absolute;left:50%;top:-160px;width:900px;height:520px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(122,162,255,.20),transparent 70%);pointer-events:none}
+.tag{display:inline-block;font:12px ui-monospace,monospace;color:var(--ka);border:1px solid var(--line);padding:3px 10px;border-radius:99px}
+h1{font-size:clamp(34px,6vw,62px);line-height:1.04;letter-spacing:-.025em;margin:16px 0 12px}
+h1 em{font-style:normal;background:linear-gradient(90deg,var(--ka),var(--leo));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--mut);max-width:700px;font-size:18px;margin:0}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 26px}
+.btn{padding:9px 16px;border-radius:8px;border:1px solid var(--line);text-decoration:none;color:var(--tx);background:var(--panel);transition:transform .15s,border-color .15s}
+.btn:hover{transform:translateY(-2px);border-color:#34466b}.btn.p{background:var(--ka);color:#07101f;border-color:var(--ka);font-weight:600}
+.stage{position:relative;background:linear-gradient(180deg,#0b1120,#080c17);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+#map{display:block;width:100%;height:auto}
+.hud{position:absolute;left:14px;top:12px;font:12px ui-monospace,monospace;color:var(--mut);display:flex;gap:14px;flex-wrap:wrap;pointer-events:none}
+.hud b{color:var(--tx);font-weight:600}
+.ticker{position:absolute;left:12px;right:12px;bottom:10px;display:flex;flex-direction:column;gap:3px;pointer-events:none;font:12px ui-monospace,monospace}
+.ticker div{background:rgba(10,14,23,.78);border:1px solid var(--line);border-radius:6px;padding:2px 8px;width:max-content;max-width:100%;animation:slide .4s ease-out}
+@keyframes slide{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+.ticker .down{color:var(--bad)}.ticker .ok{color:var(--leo)}
+.legend{display:flex;gap:18px;flex-wrap:wrap;color:var(--mut);font-size:13px;padding:10px 4px 0}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+section{padding:46px 0 6px}
+h2{font-size:28px;letter-spacing:-.015em;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 20px;max-width:760px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.big{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1.1}.mut{color:var(--mut)}
+#flow{display:block;width:100%;height:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mut);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.06em}tr:last-child td{border-bottom:0}
+.pill{font:12px ui-monospace,monospace;padding:2px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.ran{color:var(--leo);border-color:#1e5b43}.unit{color:var(--ka);border-color:#2a3d73}.gap{color:var(--ku);border-color:#6b5a22}
+.bars .row{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:13px}.bars .lab{width:90px;color:var(--mut);font-family:ui-monospace,monospace}
+.bars .track{flex:1;height:14px;background:#111a2c;border-radius:5px;overflow:hidden}.bars .bar{height:100%;width:0;border-radius:5px;transition:width 1.2s cubic-bezier(.2,.7,.2,1)}
+pre{background:#05080f;border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto;font-size:13px;margin:0}
+.reveal{opacity:0;transform:translateY(16px);transition:opacity .7s,transform .7s}.reveal.in{opacity:1;transform:none}
+footer{padding:44px 0 70px;color:var(--mut);font-size:14px;border-top:1px solid var(--line);margin-top:40px}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.ticker div{animation:none}.bars .bar{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="hero">
+  <span class="tag">Go · gRPC · SNMP · React + TypeScript · Spring Boot · Postgres · Helm · k3s</span>
+  <h1>One aircraft, three networks. <em>Always the best link.</em></h1>
+  <p class="lead">fleetlink streams link quality from a fleet of aircraft over mutual TLS, picks between Ka, Ku and LEO with a policy that does not flap, and sends the switch back down the same stream to the modem over SNMP. The map below replays a recorded 150-second run of the real code, with three rain fades injected. The radios are simulated. Everything else ran.</p>
+  <div class="btns">
+    <a class="btn p" href="https://github.com/gerardrecinto/fleetlink">Source on GitHub</a>
+    <a class="btn" href="app/?replay=../recording.json">Open the console on the recording</a>
+    <a class="btn" href="#run">What the run showed</a>
+  </div>
+</div>
+
+<div class="stage">
+  <svg id="map" viewBox="0 0 1000 500" role="img" aria-label="Animated map: aircraft fly routes and connect to Ka, Ku and LEO satellites; rain fades force switches."></svg>
+  <div class="hud"><span>t <b id="hT">0</b>s</span><span>aircraft <b id="hA">0</b></span><span><b id="hKa" style="color:var(--ka)">0</b> Ka</span><span><b id="hKu" style="color:var(--ku)">0</b> Ku</span><span><b id="hLeo" style="color:var(--leo)">0</b> LEO</span><span>switches <b id="hS">0</b></span></div>
+  <div class="ticker" id="ticker"></div>
+</div>
+<div class="legend"><span><i style="background:var(--ka)"></i>Ka GEO</span><span><i style="background:var(--ku)"></i>Ku GEO</span><span><i style="background:var(--leo)"></i>LEO</span><span><i style="background:var(--bad)"></i>rain fade</span><span>a ring pulses when a switch is acknowledged by the modem</span></div>
+
+<section class="reveal">
+  <h2>How a switch happens</h2>
+  <p class="sub">Every hop in this picture is code in the repo with a test. Packets are drawn at the rate of the recorded run.</p>
+  <svg id="flow" viewBox="0 0 1000 250" role="img" aria-label="Modem to edge agent to orchestrator to Postgres, reports and console"></svg>
+</section>
+
+<section id="run" class="reveal">
+  <h2>What the recorded run showed</h2>
+  <p class="sub">Read from <code>run.json</code>, written by <code>scripts/record.py</code> from a live orchestrator with Postgres behind it.</p>
+  <div class="cards" id="cards"></div>
+  <div class="bars" id="bars" style="margin-top:20px"></div>
+</section>
+
+<section class="reveal">
+  <h2>Job description, line by line</h2>
+  <p class="sub"><span class="pill ran">ran</span> against the real thing in CI, <span class="pill unit">tested</span> by tests only, <span class="pill gap">gap</span> not done.</p>
+  <table>
+    <tr><th>Ask</th><th>Where</th><th>State</th></tr>
+    <tr><td>Go backend services, concurrency</td><td><code>internal/orchestrator</code>: one stream per aircraft, a writer goroutine, mutex-guarded state, run under <code>-race</code></td><td><span class="pill ran">ran</span></td></tr>
+    <tr><td>Java and Spring Boot</td><td><code>reports/</code>: read-only availability, switch and latency reports over the same Postgres</td><td><span class="pill ran">ran</span></td></tr>
+    <tr><td>React and TypeScript</td><td><code>web/</code>: live console, SSE event feed, replay mode, typed model with tests</td><td><span class="pill ran">ran</span></td></tr>
+    <tr><td>REST and gRPC/protobuf</td><td><code>proto/</code> bidirectional stream; REST and SSE for the console</td><td><span class="pill ran">ran</span></td></tr>
+    <tr><td>Device protocols such as SNMP</td><td><code>internal/snmpsim</code> (SNMPv2c agent, fuzzed) read and written by the <code>gosnmp</code> client in <code>internal/edge</code></td><td><span class="pill ran">ran</span></td></tr>
+    <tr><td>PostgreSQL, time-series data</td><td>sample table with a BRIN index, availability queries, tested against Postgres 16</td><td><span class="pill ran">ran</span></td></tr>
+    <tr><td>Docker, Kubernetes, k3s, Helm, Skaffold</td><td><code>deploy/helm</code>, <code>skaffold.yaml</code>; CI installs the chart on k3d (k3s) and checks the fleet comes up</td><td><span class="pill ran">ran</span></td></tr>
+    <tr><td>OpenTelemetry, Prometheus, structured logs</td><td>otelgrpc spans, <code>/metrics</code>, JSON logs with trace ids</td><td><span class="pill unit">tested</span></td></tr>
+    <tr><td>mTLS, JWT, OIDC-style tokens</td><td>client certificate must match the token subject and the report; RS256 only, audience and expiry checked, algorithm-confusion test</td><td><span class="pill ran">ran</span></td></tr>
+    <tr><td>SAST, DAST, dependency scan, SBOM, signing</td><td>CodeQL, govulncheck, Trivy, Syft SBOM, keyless Cosign, build provenance, ZAP baseline</td><td><span class="pill ran">ran</span></td></tr>
+    <tr><td>Mocks and simulators for tests</td><td>the modem, the fleet and the weather are simulators; no test needs hardware</td><td><span class="pill ran">ran</span></td></tr>
+    <tr><td>Real RF, modems and antennas; a Secret clearance</td><td>not in this repo</td><td><span class="pill gap">gap</span></td></tr>
+  </table>
+</section>
+
+<section class="reveal">
+  <h2>Run it</h2>
+<pre>git clone https://github.com/gerardrecinto/fleetlink && cd fleetlink
+docker compose up --build        # 8 aircraft, Postgres, orchestrator, reports, console
+open http://localhost:5173/?api=http://localhost:8088&amp;control=http://localhost:9091</pre>
+  <p class="sub" style="margin-top:12px">No Docker: <code>go test -race ./...</code> and <code>cd web &amp;&amp; npm ci &amp;&amp; npm test</code>.</p>
+</section>
+
+<section class="reveal">
+  <h2>What this does not do</h2>
+  <p class="mut">No radios: link quality comes from a seeded model, not RF. The token issuer is a development stand-in for an OIDC provider. Certificates come from a throwaway CA. One orchestrator replica: the live picture is in memory. No Secret clearance work, no real modem MIB.</p>
+</section>
+<footer>Built by <a href="https://github.com/gerardrecinto">Gerard Recinto</a>. MIT licensed.</footer>
+</div>
+
+<script>
+(()=>{
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const NS='http://www.w3.org/2000/svg';
+const $=id=>document.getElementById(id);
+const el=(tag,attrs={},parent)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e};
+const COL={KA_GEO:'#7aa2ff',KU_GEO:'#f5c451',LEO:'#52e0a6'},LAB={KA_GEO:'Ka',KU_GEO:'Ku',LEO:'LEO'};
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.08});
+document.querySelectorAll('.reveal').forEach(x=>io.observe(x));
+
+const proj=(lat,lon)=>[(lon+180)/360*1000,(90-lat)/180*500];
+const LAND=[[[-168,66],[-140,70],[-100,72],[-80,70],[-60,60],[-55,48],[-70,42],[-82,30],[-97,26],[-105,20],[-92,15],[-80,8],[-105,23],[-117,33],[-124,42],[-135,58]],[[-80,8],[-60,8],[-35,-6],[-40,-22],[-58,-38],[-68,-54],[-75,-45],[-72,-20],[-81,-5]],[[-10,36],[-9,44],[0,50],[10,56],[28,60],[40,66],[30,46],[26,38],[12,38]],[[-17,21],[-6,36],[10,37],[32,31],[43,12],[51,11],[40,-15],[32,-29],[18,-34],[12,-17],[8,4],[-8,5]],[[28,60],[60,72],[110,76],[150,68],[180,66],[142,46],[122,30],[110,18],[100,6],[88,22],[72,20],[56,26],[44,38],[30,46]],[[114,-22],[131,-12],[142,-11],[153,-27],[146,-39],[131,-32],[115,-34]]];
+
+// ---------- map scene
+const map=$('map');
+const defs=el('defs',{},map);
+const glow=el('filter',{id:'g',x:'-50%',y:'-50%',width:'200%',height:'200%'},defs);el('feGaussianBlur',{stdDeviation:'3'},glow);
+for(let lat=-60;lat<=60;lat+=30)el('line',{x1:0,x2:1000,y1:proj(lat,0)[1],y2:proj(lat,0)[1],stroke:'#141d30'},map);
+for(let lon=-120;lon<=120;lon+=60)el('line',{y1:0,y2:500,x1:proj(0,lon)[0],x2:proj(0,lon)[0],stroke:'#141d30'},map);
+LAND.forEach(p=>el('path',{d:p.map(([lo,la],i)=>(i?'L':'M')+proj(la,lo).map(v=>v.toFixed(1)).join(',')).join('')+'Z',fill:'#111a30',stroke:'#1f2c48'},map));
+el('line',{x1:0,x2:1000,y1:250,y2:250,stroke:'#1a2540','stroke-dasharray':'3 7'},map); // GEO belt
+const beams=el('g',{},map),sats=el('g',{},map),planes=el('g',{},map),fx=el('g',{},map);
+
+// GEO satellites sit on the equator belt; LEO satellites sweep along sine orbits
+const GEO=[['KA_GEO',-110],['KA_GEO',10],['KA_GEO',130],['KU_GEO',-60],['KU_GEO',60],['KU_GEO',170]].map(([n,lon])=>{const [x,y]=proj(0,lon);
+  const g=el('g',{transform:`translate(${x},${y})`},sats);el('path',{d:'M0,-6L5,4L-5,4Z',fill:COL[n]},g);el('circle',{r:9,fill:'none',stroke:COL[n],'stroke-opacity':.25},g);return{n,x,y}});
+const LEOS=Array.from({length:18},(_,i)=>{const g=el('g',{},sats);el('circle',{r:2.6,fill:COL.LEO},g);return{g,orbit:i%3,ph:i/18}});
+const satXY=(t,s)=>{const x=((s.ph+t/55)%1)*1000,a=[110,150,190][s.orbit];return[x,250+a*Math.sin((x/1000)*Math.PI*2*(1+s.orbit*.5)+s.orbit)]};
+
+const planeEl={},beamEl={};
+function ensure(id){
+  if(planeEl[id])return;
+  const g=el('g',{},planes);
+  el('circle',{r:9,class:'ring',fill:'none','stroke-width':1.6,'stroke-opacity':.6},g);
+  el('path',{d:'M0,-6L3,3L0,1L-3,3Z',fill:'#e8ecf6'},g);
+  const t=el('text',{y:-13,'text-anchor':'middle',fill:'#8b94ab','font-size':9,'font-family':'ui-monospace,monospace'},g);t.textContent=id;
+  planeEl[id]=g;beamEl[id]=el('line',{'stroke-width':1.3,'stroke-opacity':.75,'stroke-linecap':'round'},beams);
+}
+const storms={},pulses=[];
+let frames=null,run=null,evIdx=0,switchTotal=0;
+const ticker=$('ticker');
+function say(t,cls){const d=document.createElement('div');d.className=cls||'';d.textContent=t;ticker.appendChild(d);while(ticker.children.length>4)ticker.firstChild.remove()}
+
+function lerp(a,b,u){return a+(b-a)*u}
+function atTime(t){ // interpolated fleet at recording time t
+  let i=0;while(i<frames.length-1&&frames[i+1].t<=t)i++;
+  const A=frames[i],B=frames[Math.min(i+1,frames.length-1)],u=B.t>A.t?(t-A.t)/(B.t-A.t):0;
+  return{A,B,u,i};
+}
+function nearest(list,x,y){let b=null,bd=1e9;for(const s of list){const d=(s.x-x)**2+(s.y-y)**2;if(d<bd){bd=d;b=s}}return b}
+
+function render(t){
+  const{A,B,u,i}=atTime(t);
+  const nets={KA_GEO:0,KU_GEO:0,LEO:0};
+  const leoPos=LEOS.map(s=>{const[x,y]=satXY(t,s);s.g.setAttribute('transform',`translate(${x},${y})`);return{x,y}});
+  A.fleet.forEach((a,k)=>{
+    ensure(a.id);
+    const b=B.fleet[k]||a;
+    const[x1,y1]=proj(a.lat,a.lon),[x2,y2]=proj(b.lat,b.lon),x=lerp(x1,x2,u),y=lerp(y1,y2,u);
+    planeEl[a.id].setAttribute('transform',`translate(${x},${y})`);
+    const act=a.active,c=COL[act]||'#667';nets[act]=(nets[act]||0)+1;
+    planeEl[a.id].querySelector('.ring').setAttribute('stroke',c);
+    const target=act==='LEO'?nearest(leoPos,x,y):nearest(GEO.filter(s=>s.n===act),x,y);
+    const bl=beamEl[a.id];
+    if(target){bl.setAttribute('x1',x);bl.setAttribute('y1',y);bl.setAttribute('x2',target.x);bl.setAttribute('y2',target.y);bl.setAttribute('stroke',c);
+      if(!reduce)bl.setAttribute('stroke-dasharray','6 6'),bl.setAttribute('stroke-dashoffset',String(-(t*40)%12))}
+    const st=storms[a.id];if(st){st.g.setAttribute('transform',`translate(${x},${y-22})`)}
+  });
+  $('hT').textContent=Math.floor(t);$('hA').textContent=A.fleet.length;
+  $('hKa').textContent=nets.KA_GEO;$('hKu').textContent=nets.KU_GEO;$('hLeo').textContent=nets.LEO;
+  // events up to now
+  while(evIdx<flat.length&&flat[evIdx].t<=t){const e=flat[evIdx++];handle(e,t)}
+  // pulses and storms fade with time
+  for(let p=pulses.length-1;p>=0;p--){const q=pulses[p],age=t-q.t0;if(age>1.6){q.c.remove();pulses.splice(p,1);continue}
+    const[x,y]=planeXY(q.id);q.c.setAttribute('cx',x);q.c.setAttribute('cy',y);q.c.setAttribute('r',9+age*26);q.c.setAttribute('stroke-opacity',(1-age/1.6)*.9)}
+  for(const id in storms){const s=storms[id];if(t-s.t0>40){s.g.remove();delete storms[id]}}
+}
+function planeXY(id){const m=planeEl[id].getAttribute('transform').match(/translate\(([-\d.]+),([-\d.]+)\)/);return m?[+m[1],+m[2]]:[0,0]}
+function handle(e,t){
+  if(e.kind==='link_down'&&e.detail==='KA_GEO'&&planeEl[e.aircraft]&&!storms[e.aircraft]){
+    const g=el('g',{},fx);el('path',{d:'M-9,4a5,5 0 0 1 3-9a7,7 0 0 1 13,2a4,4 0 0 1 0,7z',fill:'#ff6b6b','fill-opacity':.85},g);
+    if(!reduce)g.innerHTML+='<path d="M-3,8l-2,5M2,8l-2,5M7,8l-2,5" stroke="#9db8ff" stroke-width="1.2"><animate attributeName="stroke-opacity" values="1;.1;1" dur=".9s" repeatCount="indefinite"/></path>';
+    storms[e.aircraft]={g,t0:t};say(`${e.aircraft}  Ka rain fade`,'down');
+  }else if(e.kind==='switched'&&planeEl[e.aircraft]){
+    switchTotal++;$('hS').textContent=switchTotal;
+    if(!reduce){const c=el('circle',{fill:'none','stroke-width':2,stroke:COL[e.detail]||'#fff'},fx);pulses.push({c,id:e.aircraft,t0:t})}
+    say(`${e.aircraft}  now on ${LAB[e.detail]||e.detail}`,'ok');
+  }
+}
+let flat=[];
+let t0=performance.now(),visible=true,total=0;
+function loop(now){
+  if(visible&&frames){
+    const el_=((now-t0)/1000)*(reduce?0:1.0),t=reduce?total*.55:el_%(total+3);
+    if(t<lastT){evIdx=0;switchTotal=0;$('hS').textContent=0;ticker.innerHTML='';for(const id in storms){storms[id].g.remove();delete storms[id]}}
+    lastT=t;render(Math.min(t,total));
+  }
+  requestAnimationFrame(loop);
+}
+let lastT=0;
+new IntersectionObserver(e=>{visible=e[0].isIntersecting}).observe($('map'));
+
+fetch('recording.json').then(r=>r.json()).then(f=>{
+  frames=f;total=f[f.length-1].t;
+  f.forEach(fr=>fr.events.forEach(e=>flat.push({...e,t:fr.t})));
+  flat.sort((a,b)=>a.t-b.t);
+  t0=performance.now();requestAnimationFrame(loop);
+}).catch(()=>{$('hT').textContent='recording unavailable'});
+
+// ---------- flow diagram
+const fl=$('flow');
+const NODES=[
+  {x:90,y:125,w:130,t:'Modem',s:'SNMPv2c'},{x:270,y:125,w:130,t:'Edge agent',s:'Go, on the aircraft'},
+  {x:470,y:125,w:150,t:'Orchestrator',s:'gRPC · mTLS · JWT'},{x:690,y:55,w:130,t:'Postgres',s:'link history'},
+  {x:690,y:195,w:130,t:'Console',s:'React + TypeScript'},{x:890,y:55,w:130,t:'Reports',s:'Spring Boot'}];
+const EDGES=[[0,1,'#7aa2ff'],[1,2,'#52e0a6'],[2,3,'#f5c451'],[2,4,'#52e0a6'],[3,5,'#f5c451']];
+EDGES.forEach(([a,b])=>{const A=NODES[a],B=NODES[b];el('line',{x1:A.x+A.w/2,y1:A.y,x2:B.x-B.w/2,y2:B.y,stroke:'#223049','stroke-width':1.5},fl)});
+NODES.forEach(n=>{const g=el('g',{},fl);el('rect',{x:n.x-n.w/2,y:n.y-24,width:n.w,height:48,rx:9,fill:'#0b1120',stroke:'#2a3a5c'},g);
+  const a=el('text',{x:n.x,y:n.y-3,'text-anchor':'middle',fill:'#e8ecf6','font-size':14,'font-weight':600,'font-family':'system-ui'},g);a.textContent=n.t;
+  const b=el('text',{x:n.x,y:n.y+14,'text-anchor':'middle',fill:'#8b94ab','font-size':10.5,'font-family':'system-ui'},g);b.textContent=n.s});
+const back=el('path',{d:'M470,149 C470,235 270,235 270,149',fill:'none',stroke:'#223049','stroke-width':1.5,'stroke-dasharray':'4 5'},fl);
+const bt=el('text',{x:370,y:236,'text-anchor':'middle',fill:'#8b94ab','font-size':11,'font-family':'system-ui'},fl);bt.textContent='switch command, acknowledged by the modem';
+const dots=[];
+EDGES.forEach(([a,b,c],k)=>{for(let i=0;i<3;i++){const d=el('circle',{r:3.4,fill:c,filter:'url(#g)'},fl);dots.push({d,a:NODES[a],b:NODES[b],ph:i/3+k*.07})}});
+const rd=el('circle',{r:4,fill:'#ff6b6b'},fl);
+function flowLoop(now){
+  const t=now/1000;
+  dots.forEach(p=>{const u=(t*(reduce?0:.45)+p.ph)%1;p.d.setAttribute('cx',lerp(p.a.x+p.a.w/2,p.b.x-p.b.w/2,u));p.d.setAttribute('cy',lerp(p.a.y,p.b.y,u))});
+  const u=(t*(reduce?0:.3))%1,P=(a,b,c,d,e,f,g,h,s)=>(1-s)**3*a+3*(1-s)**2*s*c+3*(1-s)*s*s*e+s**3*g;
+  rd.setAttribute('cx',P(470,0,470,0,270,0,270,0,u));rd.setAttribute('cy',(1-u)**3*149+3*(1-u)**2*u*235+3*(1-u)*u*u*235+u**3*149);
+  requestAnimationFrame(flowLoop)
+}
+requestAnimationFrame(flowLoop);
+
+// ---------- recorded-run numbers
+fetch('run.json').then(r=>r.json()).then(d=>{
+  const c=$('cards');
+  const card=(big,lab,sub)=>c.insertAdjacentHTML('beforeend',`<div class="card"><div class="mut">${lab}</div><div class="big">${big}</div><div class="mut">${sub}</div></div>`);
+  card(d.aircraft,'aircraft','each with its own modem, certificate and token');
+  card(d.reports.toLocaleString(),'telemetry reports','read over SNMP, streamed over mTLS, stored in Postgres');
+  card(`${d.acks_ok} of ${d.switch_commands}`,'switch commands acknowledged','each one an SNMP SET on a modem');
+  card(Object.values(d.events_by_kind).reduce((a,b)=>a+b,0),'events in the window',Object.entries(d.events_by_kind).map(([k,v])=>`${v} ${k.replace('_',' ')}`).join(', '));
+  const by={};d.availability.forEach(r=>{(by[r.network]=by[r.network]||[]).push(r.up_pct)});
+  const bars=$('bars');bars.innerHTML='<div class="mut" style="margin-bottom:4px">Mean share of samples with the link up, across the fleet (last 10 minutes)</div>';
+  Object.entries(by).forEach(([n,v])=>{const m=v.reduce((a,b)=>a+b,0)/v.length;
+    bars.insertAdjacentHTML('beforeend',`<div class="row"><span class="lab">${LAB[n]||n}</span><div class="track"><div class="bar" data-w="${m}" style="background:${COL[n]}"></div></div><span>${m.toFixed(1)}%</span></div>`)});
+  setTimeout(()=>bars.querySelectorAll('.bar').forEach(b=>b.style.width=b.dataset.w+'%'),300);
+}).catch(()=>{});
+})();
+</script>
+</body>
+</html>

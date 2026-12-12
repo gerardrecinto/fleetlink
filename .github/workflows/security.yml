@@ -1,0 +1,92 @@
+name: security
+on:
+  push: { branches: [main] }
+  pull_request:
+  schedule: [{ cron: "17 5 * * 1" }]
+permissions: { contents: read }
+jobs:
+  codeql:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, security-events: write }
+    strategy:
+      fail-fast: false
+      matrix: { language: [go, java-kotlin, javascript-typescript] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        if: matrix.language == 'go'
+        with: { go-version-file: go.mod }
+      - uses: actions/setup-java@v4
+        if: matrix.language == 'java-kotlin'
+        with: { distribution: temurin, java-version: 17 }
+      - uses: github/codeql-action/init@v3
+        with: { languages: "${{ matrix.language }}", build-mode: "${{ matrix.language == 'javascript-typescript' && 'none' || 'manual' }}" }
+      - name: Build for CodeQL
+        if: matrix.language != 'javascript-typescript'
+        run: |
+          if [ "${{ matrix.language }}" = go ]; then go build ./...; else (cd reports && mvn -B -q -DskipTests package); fi
+      - uses: github/codeql-action/analyze@v3
+  deps:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: govulncheck (reachable Go vulnerabilities)
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - name: Trivy, dependencies and misconfiguration
+        uses: aquasecurity/trivy-action@0.28.0
+        with: { scan-type: fs, scanners: "vuln,misconfig,secret", severity: "HIGH,CRITICAL", ignore-unfixed: true, exit-code: "1" }
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source /repo --no-banner --redact
+  image:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write, id-token: write, attestations: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build
+        uses: docker/build-push-action@v6
+        with: { context: ., load: true, tags: "ghcr.io/${{ github.repository }}:${{ github.sha }}" }
+      - name: Scan the image
+        uses: aquasecurity/trivy-action@0.28.0
+        with: { image-ref: "ghcr.io/${{ github.repository }}:${{ github.sha }}", severity: "HIGH,CRITICAL", ignore-unfixed: true, exit-code: "1" }
+      - name: SBOM (SPDX)
+        uses: anchore/sbom-action@v0
+        with: { image: "ghcr.io/${{ github.repository }}:${{ github.sha }}", format: spdx-json, output-file: sbom.spdx.json }
+      - uses: actions/upload-artifact@v4
+        with: { name: sbom, path: sbom.spdx.json }
+      - name: Push, sign and attest (main only)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push ghcr.io/${{ github.repository }}:${{ github.sha }}
+          echo "DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/${{ github.repository }}:${{ github.sha }} | cut -d@ -f2)" >> "$GITHUB_ENV"
+      - if: github.ref == 'refs/heads/main'
+        uses: sigstore/cosign-installer@v3
+      - if: github.ref == 'refs/heads/main'
+        name: Keyless signature
+        run: cosign sign --yes "ghcr.io/${{ github.repository }}@${DIGEST}"
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/attest-build-provenance@v1
+        with: { subject-name: "ghcr.io/${{ github.repository }}", subject-digest: "${{ env.DIGEST }}", push-to-registry: true }
+  zap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the orchestrator
+        run: |
+          docker compose up -d --build pki postgres orchestrator
+          for i in $(seq 1 60); do curl -fs localhost:8088/healthz >/dev/null && break; sleep 2; done
+      - name: ZAP API scan from the OpenAPI file
+        run: |
+          mkdir -p zap && chmod 777 zap
+          docker run --rm --network host -v "$PWD/docs:/zap/wrk:ro" -v "$PWD/zap:/zap/out" ghcr.io/zaproxy/zaproxy:stable \
+            zap-api-scan.py -t /zap/wrk/openapi.yaml -f openapi -I -r /zap/out/zap.html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: zap-report, path: zap/zap.html }

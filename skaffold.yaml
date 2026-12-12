@@ -1,0 +1,26 @@
+# Inner loop on any cluster, including k3s or k3d: skaffold dev
+apiVersion: skaffold/v4beta11
+kind: Config
+metadata:
+  name: fleetlink
+build:
+  artifacts:
+    - image: fleetlink
+      docker: { dockerfile: Dockerfile }
+    - image: fleetlink-reports
+      context: reports
+      docker: { dockerfile: Dockerfile }
+  local: { push: false }
+deploy:
+  helm:
+    releases:
+      - name: fleetlink
+        chartPath: deploy/helm/fleetlink
+        setValueTemplates:
+          image.repository: "{{.IMAGE_REPO_fleetlink}}"
+          image.tag: "{{.IMAGE_TAG_fleetlink}}@{{.IMAGE_DIGEST_fleetlink}}"
+          reportsImage.repository: "{{.IMAGE_REPO_fleetlink_reports}}"
+          reportsImage.tag: "{{.IMAGE_TAG_fleetlink_reports}}@{{.IMAGE_DIGEST_fleetlink_reports}}"
+portForward:
+  - { resourceType: service, resourceName: fleetlink-orchestrator, port: 8088 }
+  - { resourceType: service, resourceName: fleetlink-reports, port: 8089 }

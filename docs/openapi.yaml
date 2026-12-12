@@ -1,0 +1,63 @@
+openapi: 3.0.3
+info:
+  title: fleetlink orchestrator
+  version: 0.1.0
+  description: Read the live fleet, read history, and command a network switch. Reads are open inside the cluster; commands need an operator token.
+servers: [{ url: http://localhost:8088 }]
+paths:
+  /healthz:
+    get: { summary: Liveness, responses: { "200": { description: ok } } }
+  /api/fleet:
+    get:
+      summary: Live state of every aircraft
+      responses:
+        "200":
+          description: Aircraft, sorted by id
+          content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Aircraft" } } } }
+  /api/availability:
+    get:
+      summary: Share of samples with each link up
+      parameters: [{ name: minutes, in: query, schema: { type: integer, minimum: 1, maximum: 10080, default: 60 } }]
+      responses:
+        "200": { description: Rows per aircraft and network }
+        "500": { description: Store unavailable }
+  /api/aircraft/{id}/switch:
+    post:
+      summary: Command a network switch (operator role)
+      security: [{ bearer: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [network], properties: { network: { type: string, enum: [KA_GEO, KU_GEO, LEO] } } } } }
+      responses:
+        "202": { description: Command accepted, waiting for the modem's ack }
+        "400": { description: Bad body or network }
+        "401": { description: Missing or invalid token }
+        "403": { description: Token lacks the operator role }
+        "404": { description: Aircraft not connected }
+        "409": { description: Target link is down, or a command is already in flight }
+  /metrics:
+    get: { summary: Prometheus metrics, responses: { "200": { description: text exposition } } }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    Aircraft:
+      type: object
+      properties:
+        id: { type: string }
+        connected: { type: boolean }
+        active: { type: string }
+        switches: { type: integer }
+        lat: { type: number }
+        lon: { type: number }
+        links:
+          type: array
+          items:
+            type: object
+            properties:
+              network: { type: string }
+              snr_db: { type: number }
+              latency_ms: { type: number }
+              throughput_mbps: { type: number }
+              up: { type: boolean }

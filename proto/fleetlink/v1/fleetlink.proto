@@ -1,0 +1,66 @@
+syntax = "proto3";
+
+package fleetlink.v1;
+
+option go_package = "github.com/gerardrecinto/fleetlink/gen/fleetlinkv1;fleetlinkv1";
+
+enum Network {
+  NETWORK_UNSPECIFIED = 0;
+  KA_GEO = 1;
+  KU_GEO = 2;
+  LEO = 3;
+}
+
+message LinkSample {
+  Network network = 1;
+  double snr_db = 2;
+  double latency_ms = 3;
+  double throughput_mbps = 4;
+  bool up = 5;
+}
+
+// Report is what an aircraft's edge agent sends: link quality read from the onboard
+// modem over SNMP, plus which network is active now.
+message Report {
+  string aircraft_id = 1;
+  int64 ts_unix_ms = 2;
+  repeated LinkSample links = 3;
+  Network active = 4;
+  double lat = 5;
+  double lon = 6;
+}
+
+message SwitchNetwork {
+  Network target = 1;
+  string reason = 2;
+}
+
+// Command is control from the orchestrator to one aircraft.
+message Command {
+  string id = 1;
+  oneof action {
+    SwitchNetwork switch = 2;
+  }
+}
+
+message Ack {
+  string command_id = 1;
+  bool ok = 2;
+  string detail = 3;
+}
+
+message Uplink {
+  oneof msg {
+    Report report = 1;
+    Ack ack = 2;
+  }
+}
+
+message Downlink {
+  Command command = 1;
+}
+
+service Telemetry {
+  // One long-lived stream per aircraft: reports and acks up, commands down.
+  rpc Connect(stream Uplink) returns (stream Downlink);
+}

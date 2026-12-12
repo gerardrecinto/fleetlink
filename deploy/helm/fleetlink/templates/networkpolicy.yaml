@@ -1,0 +1,45 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+# orchestrator: aircraft (fleetsim) on gRPC; anyone in the namespace on REST for the console and probes
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: orchestrator-in
+spec:
+  podSelector: { matchLabels: { app: fleetlink-orchestrator } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app: fleetlink-fleetsim } } }]
+      ports: [{ port: 9090 }, { port: 8088 }]
+    - ports: [{ port: 8088 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-in
+spec:
+  podSelector: { matchLabels: { app: fleetlink-postgres } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: fleetlink-orchestrator } }
+        - podSelector: { matchLabels: { app: fleetlink-reports } }
+      ports: [{ port: 5432 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: reports-and-sim-in
+spec:
+  podSelector:
+    matchExpressions: [{ key: app, operator: In, values: [fleetlink-reports, fleetlink-fleetsim] }]
+  policyTypes: [Ingress]
+  ingress: [{}]
+{{- end }}

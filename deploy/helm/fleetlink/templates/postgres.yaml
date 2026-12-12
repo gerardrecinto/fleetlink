@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: fleetlink-postgres
+  labels: {{- include "fleetlink.labels" . | nindent 4 }}
+spec:
+  serviceName: fleetlink-postgres
+  replicas: 1
+  selector: { matchLabels: { app: fleetlink-postgres } }
+  template:
+    metadata: { labels: { app: fleetlink-postgres } }
+    spec:
+      securityContext:
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          env:
+            - { name: POSTGRES_DB, value: fleetlink }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: fleetlink-db, key: password } }
+          ports: [{ containerPort: 5432, name: pg }]
+          readinessProbe: { exec: { command: ["pg_isready", "-U", "postgres"] }, periodSeconds: 3 }
+          resources: {{- toYaml .Values.resources.small | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: run, mountPath: /var/run/postgresql }
+      volumes:
+        - { name: data, emptyDir: {} }   # demo: history is lost with the pod; use a PVC in a real cluster
+        - { name: run, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fleetlink-postgres
+spec:
+  selector: { app: fleetlink-postgres }
+  ports: [{ port: 5432, name: pg }]

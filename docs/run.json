@@ -1,0 +1,231 @@
+{
+ "aircraft": 12,
+ "seconds": 150,
+ "frames": 149,
+ "reports": 1848,
+ "switch_commands": 25,
+ "acks_ok": 25,
+ "events_by_kind": {
+  "switch_requested": 14,
+  "switched": 14,
+  "link_down": 10
+ },
+ "availability": [
+  {
+   "aircraft": "N101",
+   "network": "KA_GEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N101",
+   "network": "KU_GEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N101",
+   "network": "LEO",
+   "samples": 154,
+   "up_pct": 96.75324675324676
+  },
+  {
+   "aircraft": "N102",
+   "network": "KA_GEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N102",
+   "network": "KU_GEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N102",
+   "network": "LEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N103",
+   "network": "KA_GEO",
+   "samples": 154,
+   "up_pct": 74.67532467532467
+  },
+  {
+   "aircraft": "N103",
+   "network": "KU_GEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N103",
+   "network": "LEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N104",
+   "network": "KA_GEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N104",
+   "network": "KU_GEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N104",
+   "network": "LEO",
+   "samples": 154,
+   "up_pct": 96.1038961038961
+  },
+  {
+   "aircraft": "N105",
+   "network": "KA_GEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N105",
+   "network": "KU_GEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N105",
+   "network": "LEO",
+   "samples": 154,
+   "up_pct": 96.1038961038961
+  },
+  {
+   "aircraft": "N106",
+   "network": "KA_GEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N106",
+   "network": "KU_GEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N106",
+   "network": "LEO",
+   "samples": 154,
+   "up_pct": 96.1038961038961
+  },
+  {
+   "aircraft": "N107",
+   "network": "KA_GEO",
+   "samples": 154,
+   "up_pct": 74.67532467532467
+  },
+  {
+   "aircraft": "N107",
+   "network": "KU_GEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N107",
+   "network": "LEO",
+   "samples": 154,
+   "up_pct": 96.1038961038961
+  },
+  {
+   "aircraft": "N108",
+   "network": "KA_GEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N108",
+   "network": "KU_GEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N108",
+   "network": "LEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N109",
+   "network": "KA_GEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N109",
+   "network": "KU_GEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N109",
+   "network": "LEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N110",
+   "network": "KA_GEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N110",
+   "network": "KU_GEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N110",
+   "network": "LEO",
+   "samples": 154,
+   "up_pct": 96.1038961038961
+  },
+  {
+   "aircraft": "N111",
+   "network": "KA_GEO",
+   "samples": 154,
+   "up_pct": 74.67532467532467
+  },
+  {
+   "aircraft": "N111",
+   "network": "KU_GEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N111",
+   "network": "LEO",
+   "samples": 154,
+   "up_pct": 96.1038961038961
+  },
+  {
+   "aircraft": "N112",
+   "network": "KA_GEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N112",
+   "network": "KU_GEO",
+   "samples": 154,
+   "up_pct": 100
+  },
+  {
+   "aircraft": "N112",
+   "network": "LEO",
+   "samples": 154,
+   "up_pct": 96.1038961038961
+  }
+ ]
+}
