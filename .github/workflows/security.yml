@@ -19,13 +19,13 @@ jobs:
       - uses: actions/setup-java@v4
         if: matrix.language == 'java-kotlin'
         with: { distribution: temurin, java-version: 17 }
-      - uses: github/codeql-action/init@v3
+      - uses: github/codeql-action/init@v4
         with: { languages: "${{ matrix.language }}", build-mode: "${{ matrix.language == 'javascript-typescript' && 'none' || 'manual' }}" }
       - name: Build for CodeQL
         if: matrix.language != 'javascript-typescript'
         run: |
           if [ "${{ matrix.language }}" = go ]; then go build ./...; else (cd reports && mvn -B -q -DskipTests package); fi
-      - uses: github/codeql-action/analyze@v3
+      - uses: github/codeql-action/analyze@v4
   deps:
     runs-on: ubuntu-latest
     steps:
@@ -35,7 +35,7 @@ jobs:
       - name: govulncheck (reachable Go vulnerabilities)
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
       - name: Trivy, dependencies and misconfiguration
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with: { scan-type: fs, scanners: "vuln,misconfig,secret", severity: "HIGH,CRITICAL", ignore-unfixed: true, exit-code: "1" }
   secrets:
     runs-on: ubuntu-latest
@@ -53,7 +53,7 @@ jobs:
         uses: docker/build-push-action@v6
         with: { context: ., load: true, tags: "ghcr.io/${{ github.repository }}:${{ github.sha }}" }
       - name: Scan the image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with: { image-ref: "ghcr.io/${{ github.repository }}:${{ github.sha }}", severity: "HIGH,CRITICAL", ignore-unfixed: true, exit-code: "1" }
       - name: SBOM (SPDX)
         uses: anchore/sbom-action@v0
@@ -67,12 +67,12 @@ jobs:
           docker push ghcr.io/${{ github.repository }}:${{ github.sha }}
           echo "DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/${{ github.repository }}:${{ github.sha }} | cut -d@ -f2)" >> "$GITHUB_ENV"
       - if: github.ref == 'refs/heads/main'
-        uses: sigstore/cosign-installer@v3
+        uses: sigstore/cosign-installer@v4
       - if: github.ref == 'refs/heads/main'
         name: Keyless signature
         run: cosign sign --yes "ghcr.io/${{ github.repository }}@${DIGEST}"
       - if: github.ref == 'refs/heads/main'
-        uses: actions/attest-build-provenance@v1
+        uses: actions/attest-build-provenance@v4
         with: { subject-name: "ghcr.io/${{ github.repository }}", subject-digest: "${{ env.DIGEST }}", push-to-registry: true }
   zap:
     runs-on: ubuntu-latest
