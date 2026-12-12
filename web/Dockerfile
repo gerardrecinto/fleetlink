@@ -7,4 +7,5 @@ RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine
 COPY --from=build /w/dist /usr/share/nginx/html
+USER 101
 EXPOSE 8080
